@@ -1,0 +1,227 @@
+{
+  "entities": {
+    "HouseholdProfile": {
+      "title": "HouseholdProfile",
+      "description": "Privacy-minimized household context for personalizing winter smog and urban air-quality guidance without storing street addresses or medical records.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the household owner."
+        },
+        "cityName": {
+          "type": "string",
+          "description": "Selected city or urban area name (no street address)."
+        },
+        "latitude": {
+          "type": "number",
+          "description": "Approximate city center latitude for live AQI lookup."
+        },
+        "longitude": {
+          "type": "number",
+          "description": "Approximate city center longitude for live AQI lookup."
+        },
+        "housingType": {
+          "type": "string",
+          "enum": ["RENTER_APARTMENT", "RENTER_HOUSE", "HOMEOWNER", "SHARED_HOUSING"],
+          "description": "Housing context determining allowable indoor-air upgrades."
+        },
+        "filtrationAccess": {
+          "type": "string",
+          "enum": ["NONE", "DIY_FILTER", "PORTABLE_HEPA", "CENTRAL_HVAC"],
+          "description": "Available indoor particle filtration setup."
+        },
+        "mobilityMode": {
+          "type": "string",
+          "enum": ["TRANSIT_WALK", "BIKE", "CAR", "ACCESSIBLE_TRANSIT", "MIXED"],
+          "description": "Primary daily travel and school commute mode."
+        },
+        "budgetTier": {
+          "type": "string",
+          "enum": ["ZERO_COST", "LOW_BUDGET", "FLEXIBLE"],
+          "description": "Preferred cost ceiling for practical recommendations."
+        },
+        "sensitivityGroups": {
+          "type": "array",
+          "description": "Bounded list (max 6) of household air-sensitivity considerations such as CHILDREN, OLDER_ADULTS, PREGNANT, HEART_LUNG."
+        },
+        "accessibilityNotes": {
+          "type": "string",
+          "description": "Optional brief mobility or accessibility preferences (max 200 chars)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last modification server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "cityName",
+        "latitude",
+        "longitude",
+        "housingType",
+        "filtrationAccess",
+        "mobilityMode",
+        "budgetTier",
+        "sensitivityGroups",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DailyCheckIn": {
+      "title": "DailyCheckIn",
+      "description": "A saved daily air-quality action item or lower-emission routine swap tracked by a household.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the household owner."
+        },
+        "dateLabel": {
+          "type": "string",
+          "description": "Local ISO date string (YYYY-MM-DD) for the check-in."
+        },
+        "cityName": {
+          "type": "string",
+          "description": "City name associated with the check-in."
+        },
+        "aqiAtCheckIn": {
+          "type": "integer",
+          "description": "US AQI value at check-in time, or -1 if live AQI was unavailable."
+        },
+        "aqiAvailable": {
+          "type": "boolean",
+          "description": "Whether live AQI data was available when saved."
+        },
+        "title": {
+          "type": "string",
+          "description": "Concise actionable daily step (1-140 chars)."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["INDOOR", "COMMUTE", "ENERGY", "COMMUNITY"],
+          "description": "Action domain category."
+        },
+        "exposureBenefit": {
+          "type": "string",
+          "description": "Plain-language personal exposure reduction estimate."
+        },
+        "emissionsBenefit": {
+          "type": "string",
+          "description": "Plain-language household or community emissions impact estimate."
+        },
+        "completed": {
+          "type": "boolean",
+          "description": "Whether the household completed the action."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last modification server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "dateLabel",
+        "cityName",
+        "aqiAtCheckIn",
+        "aqiAvailable",
+        "title",
+        "category",
+        "exposureBenefit",
+        "emissionsBenefit",
+        "completed",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CommunityPost": {
+      "title": "CommunityPost",
+      "description": "Neighborhood-shared clean-air tip, clean-air space notice, or commute carpool update containing zero PII.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the post author."
+        },
+        "authorLabel": {
+          "type": "string",
+          "description": "Non-PII display label (e.g., first name or 'Local Neighbor')."
+        },
+        "cityName": {
+          "type": "string",
+          "description": "City or district name."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["CLEAN_AIR_SPACE", "COMMUTE_SHARE", "SMOG_OBSERVATION", "RENTER_TIP"],
+          "description": "Community update category."
+        },
+        "title": {
+          "type": "string",
+          "description": "Short post headline (3-100 chars)."
+        },
+        "body": {
+          "type": "string",
+          "description": "Practical community note (5-500 chars)."
+        },
+        "helpfulCount": {
+          "type": "integer",
+          "description": "Count of neighbor helpful votes."
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["COMMUNITY_PUBLIC"],
+          "description": "Explicit visibility marker enforced in query and rules."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last modification server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "authorLabel",
+        "cityName",
+        "category",
+        "title",
+        "body",
+        "helpfulCount",
+        "visibility",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/HouseholdProfile" },
+      "description": "Owner-isolated privacy-minimized household air-quality profile."
+    },
+    "/users/{userId}/checkIns/{checkInId}": {
+      "schema": { "$ref": "#/entities/DailyCheckIn" },
+      "description": "Owner-isolated daily smog action items and check-in history."
+    },
+    "/communityPosts/{postId}": {
+      "schema": { "$ref": "#/entities/CommunityPost" },
+      "description": "Shared non-PII community clean-air updates and local tips."
+    }
+  }
+}

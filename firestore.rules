@@ -1,0 +1,201 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Hardened Global Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidHouseholdProfile(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId == request.auth.uid &&
+             data.userId.size() <= 128 &&
+             data.cityName is string && data.cityName.size() >= 1 && data.cityName.size() <= 80 &&
+             data.latitude is number && data.latitude >= -90 && data.latitude <= 90 &&
+             data.longitude is number && data.longitude >= -180 && data.longitude <= 180 &&
+             data.housingType in ['RENTER_APARTMENT', 'RENTER_HOUSE', 'HOMEOWNER', 'SHARED_HOUSING'] &&
+             data.filtrationAccess in ['NONE', 'DIY_FILTER', 'PORTABLE_HEPA', 'CENTRAL_HVAC'] &&
+             data.mobilityMode in ['TRANSIT_WALK', 'BIKE', 'CAR', 'ACCESSIBLE_TRANSIT', 'MIXED'] &&
+             data.budgetTier in ['ZERO_COST', 'LOW_BUDGET', 'FLEXIBLE'] &&
+             data.sensitivityGroups is list && data.sensitivityGroups.size() <= 6 &&
+             (data.sensitivityGroups.size() == 0 || data.sensitivityGroups[0] is string) &&
+             (!('accessibilityNotes' in data) || (data.accessibilityNotes is string && data.accessibilityNotes.size() <= 200)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDailyCheckIn(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId == request.auth.uid &&
+             data.userId.size() <= 128 &&
+             data.dateLabel is string && data.dateLabel.size() >= 1 && data.dateLabel.size() <= 30 &&
+             data.cityName is string && data.cityName.size() >= 1 && data.cityName.size() <= 80 &&
+             data.aqiAtCheckIn is int && data.aqiAtCheckIn >= -1 && data.aqiAtCheckIn <= 1000 &&
+             data.aqiAvailable is bool &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+             data.category in ['INDOOR', 'COMMUTE', 'ENERGY', 'COMMUNITY'] &&
+             data.exposureBenefit is string && data.exposureBenefit.size() >= 1 && data.exposureBenefit.size() <= 120 &&
+             data.emissionsBenefit is string && data.emissionsBenefit.size() >= 1 && data.emissionsBenefit.size() <= 120 &&
+             data.completed is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCommunityPost(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.authorLabel is string && data.authorLabel.size() >= 1 && data.authorLabel.size() <= 50 &&
+             data.cityName is string && data.cityName.size() >= 1 && data.cityName.size() <= 80 &&
+             data.category in ['CLEAN_AIR_SPACE', 'COMMUTE_SHARE', 'SMOG_OBSERVATION', 'RENTER_TIP'] &&
+             data.title is string && data.title.size() >= 3 && data.title.size() <= 100 &&
+             data.body is string && data.body.size() >= 5 && data.body.size() <= 500 &&
+             data.helpfulCount is int && data.helpfulCount >= 0 && data.helpfulCount <= 100000 &&
+             data.visibility == 'COMMUNITY_PUBLIC' &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // --- Collection: /users/{userId} (Owner-Isolated Household Profile) ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && request.auth.uid == userId && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       request.auth.uid == userId &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'cityName', 'latitude', 'longitude',
+                         'housingType', 'filtrationAccess', 'mobilityMode',
+                         'budgetTier', 'sensitivityGroups', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'cityName', 'latitude', 'longitude',
+                         'housingType', 'filtrationAccess', 'mobilityMode',
+                         'budgetTier', 'sensitivityGroups', 'accessibilityNotes',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidHouseholdProfile(incoming(), userId);
+
+      allow update: if isSignedIn() &&
+                       isValidHouseholdProfile(incoming(), userId) &&
+                       request.auth.uid == userId &&
+                       isValidId(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'cityName', 'latitude', 'longitude',
+                         'housingType', 'filtrationAccess', 'mobilityMode',
+                         'budgetTier', 'sensitivityGroups', 'accessibilityNotes',
+                         'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && request.auth.uid == userId && isValidId(userId);
+
+      // --- Subcollection: /users/{userId}/checkIns/{checkInId} ---
+      match /checkIns/{checkInId} {
+        allow get: if isSignedIn() && request.auth.uid == userId && isValidId(checkInId);
+        allow list: if isSignedIn() && request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+                         request.auth.uid == userId &&
+                         isValidId(checkInId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'dateLabel', 'cityName', 'aqiAtCheckIn',
+                           'aqiAvailable', 'title', 'category', 'exposureBenefit',
+                           'emissionsBenefit', 'completed', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'dateLabel', 'cityName', 'aqiAtCheckIn',
+                           'aqiAvailable', 'title', 'category', 'exposureBenefit',
+                           'emissionsBenefit', 'completed', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidDailyCheckIn(incoming(), userId);
+
+        allow update: if isSignedIn() &&
+                         isValidDailyCheckIn(incoming(), userId) &&
+                         request.auth.uid == userId &&
+                         isValidId(checkInId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'completed', 'title', 'updatedAt'
+                         ]);
+
+        allow delete: if isSignedIn() && request.auth.uid == userId && isValidId(checkInId);
+      }
+    }
+
+    // --- Collection: /communityPosts/{postId} (Shared Non-PII Neighborhood Updates) ---
+    match /communityPosts/{postId} {
+      allow get: if isSignedIn() && isValidId(postId) && existing().visibility == 'COMMUNITY_PUBLIC';
+      allow list: if isSignedIn() && resource.data.visibility == 'COMMUNITY_PUBLIC';
+
+      allow create: if isSignedIn() &&
+                       isValidId(postId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().helpfulCount == 0 &&
+                       incoming().visibility == 'COMMUNITY_PUBLIC' &&
+                       incoming().keys().hasAll([
+                         'userId', 'authorLabel', 'cityName', 'category',
+                         'title', 'body', 'helpfulCount', 'visibility',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'authorLabel', 'cityName', 'category',
+                         'title', 'body', 'helpfulCount', 'visibility',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidCommunityPost(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidCommunityPost(incoming()) &&
+                       isValidId(postId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().visibility == existing().visibility &&
+                       (
+                         // Action 1: Author edits post content
+                         (
+                           existing().userId == request.auth.uid &&
+                           incoming().helpfulCount == existing().helpfulCount &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'cityName', 'category', 'title', 'body', 'updatedAt'
+                           ])
+                         ) ||
+                         // Action 2: Neighbor marks post helpful (+1 only)
+                         (
+                           incoming().helpfulCount == existing().helpfulCount + 1 &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'helpfulCount', 'updatedAt'
+                           ])
+                         )
+                       );
+
+      allow delete: if isSignedIn() && isValidId(postId) && existing().userId == request.auth.uid;
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "ClearAir",
+  "description": "GenAI-powered winter smog and urban air-quality assistant for families and communities, offering tailored lower-emission routines, indoor air guidance, and local community tips.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
